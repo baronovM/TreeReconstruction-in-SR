@@ -52,6 +52,9 @@ def fit(expr, data, y, prior, method='ls+lm', ks=np.linspace(-3, 3, 7)):
     data = [data[v] for v in variables]
     nonlin = nonlinear_params(expr, params)
     shape, y = np.shape(y), np.ravel(y)
+    scale = np.std(y)
+    if scale < 1e-12:
+        scale = 1.0  # Use absolute RMSE for constant targets, including zero-divergence constraints.
     if method == 'ls+lm':
         lin = linear_params(expr, params)
         theta = [p for p in params if p not in lin]
@@ -84,7 +87,7 @@ def fit(expr, data, y, prior, method='ls+lm', ks=np.linspace(-3, 3, 7)):
     for k in ks if nonlin else [0]:
         start = {p: prior[p][0] + (k * prior[p][1] if p in nonlin else 0) for p in params}
         r, values = run(start)
-        err = float(np.sqrt(np.mean(r ** 2)) / np.std(y))
+        err = float(np.sqrt(np.mean(r ** 2)) / scale)
         if best is None or err < best[0]:
             best = err, values
     return best

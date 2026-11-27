@@ -64,7 +64,7 @@ class Experiment:
     def simulate(self, values, rng, T=60.0, n=1500):
         # Use exact right-hand-side values as targets.
         if 'ic' not in self.model:
-            data = Fields(rng)
+            data = Fields(rng, model=self.name)
         else:
             symbols = self.eqs[0].G.symbols
             has_t = self.model['variables'][-1] == 't'

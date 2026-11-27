@@ -1,4 +1,4 @@
-# Physical model definitions and synthetic data for models without ODEs (MHD).
+# Physical model definitions and synthetic data for spatial field models.
 import numpy as np
 
 from .trees import AXES, E, Node
@@ -6,6 +6,10 @@ from .trees import AXES, E, Node
 
 # Extra dictionary nodes absent from the true model.
 EXTRA = [Node('aff2', 'aff', 1, [('b0', 0.0, 0.0), ('b1', 1.0, 0.0)]), Node('mul2', 'mul', 2), Node('sq2', 'sq', 1)]
+DIFFERENTIAL_EXTRA = [Node('grad2', 'grad', 1, sig='S>V'), Node('div2', 'div', 1, sig='V>S'),
+                      Node('curl2', 'curl', 1, sig='V>V')]
+VECTOR_EXTRA = [*DIFFERENTIAL_EXTRA, Node('cross2', 'cross', 2, sig='VV>V'),
+                Node('dot', 'dot', 2, sig='VV>S')]
 # equations contains (target, formula with arguments in M column order, dictionary nodes). types lists variable types.
 # ode computes the state derivative from state s and right-hand-side values ys. 't' is the last variable.
 # A model without ic uses a snapshot of smooth random spatial fields (Fields).
@@ -60,26 +64,75 @@ MODELS = {
                     ('dB', 'curl(cross(v, B))', [Node('curl', 'curl', 1, sig='V>V'),
                                                  Node('cross', 'cross', 2, sig='VV>V')]),
                 ],
-                extra=[Node('grad2', 'grad', 1, sig='S>V'), Node('div2', 'div', 1, sig='V>S'),
-                       Node('curl2', 'curl', 1, sig='V>V'), Node('cross2', 'cross', 2, sig='VV>V'),
-                       Node('dot', 'dot', 2, sig='VV>S')]),
+                extra=VECTOR_EXTRA),
+    # Vacuum Maxwell equations in units with c = 1.
+    'maxwell': dict(title='Vacuum Maxwell', variables=['E', 'B'], types='VV',
+                    equations=[
+                        ('dE', 'curl(B)', [Node('curl', 'curl', 1, sig='V>V')]),
+                        ('dB', 'curl(E)', [Node('curl', 'curl', 1, [('faraday', -1.0, 0.0)], 'V>V')]),
+                        ('divE', 'div(E)', [Node('div', 'div', 1, sig='V>S')]),
+                        ('divB', 'div(B)', [Node('div', 'div', 1, sig='V>S')]),
+                    ],
+                    extra=VECTOR_EXTRA),
+    # Incompressible Navier-Stokes with kinematic pressure p and viscosity nu.
+    # v_t = -div(v⊗v) - grad(p) - nu curl(curl(v)), div(v) = 0.
+    'navier_stokes': dict(title='Incompressible Navier–Stokes', variables=['p', 'v'], types='SV',
+                         equations=[
+                             ('dv', 'add(divT(sq(v)), grad(p), curl(curl_v(v)))', [
+                                 Node('add', 'lin', 3, [('advection', -1.0, 0.0), ('pressure', -1.0, 0.0),
+                                                       ('neg_nu', -0.1, 0.01)], 'VVV>V'),
+                                 Node('divT', 'div', 1, sig='T>V'),
+                                 Node('sq', 'sq', 1, sig='V>T'),
+                                 Node('grad', 'grad', 1, sig='S>V'),
+                                 Node('curl', 'curl', 1, sig='V>V'),
+                                 Node('curl_v', 'curl', 1, sig='V>V'),
+                             ]),
+                             ('divV', 'div(v)', [Node('div', 'div', 1, sig='V>S')]),
+                         ],
+                         extra=DIFFERENTIAL_EXTRA),
 }
 
 
 class Fields(dict):
-    # Smooth random periodic fields ρ = 1 + δρ, v, B (∇·B = 0) on an n³ grid with modes |k| <= kmax.
+    # Smooth random periodic fields on an n³ grid with modes |k| <= kmax.
     # Derivatives are computed spectrally on demand, e.g., data[Field('vx_y')] = ∂vx/∂y. e_i are component indicators.
-    def __init__(self, rng, n=12, kmax=3):
+    def __init__(self, rng, n=12, kmax=3, *, model='mhd'):
         k = np.fft.fftfreq(n, 1 / n)
         self.K = np.stack(np.meshgrid(k, k, k, indexing='ij'))
         low = np.linalg.norm(self.K, axis=0) <= kmax
-        v, B, r = (np.fft.fftn(rng.standard_normal((3, n, n, n)), axes=(1, 2, 3)) * low for _ in range(3))
-        B -= self.K * (self.K * B).sum(0) / np.maximum((self.K ** 2).sum(0), 1)
+        k2 = (self.K ** 2).sum(0)
+        denominator = np.maximum(k2, 1)
         real = lambda f: np.fft.ifftn(f, axes=(-3, -2, -1)).real
-        rho = r[0] / (2 * np.abs(real(r[0])).max())  # |δρ| <= 0.5
-        rho[0, 0, 0] += n ** 3
-        self.hat = {'rho': rho} | {f'{name}{x}': f[i] / real(f).std()
-                                    for name, f in [('v', v), ('B', B)] for i, x in enumerate(AXES)}
+
+        def sample(project=False):
+            f = np.fft.fftn(rng.standard_normal((3, n, n, n)), axes=(1, 2, 3)) * low
+            if project:
+                f -= self.K * (self.K * f).sum(0) / denominator
+            return f
+
+        self.hat = {}
+        if model == 'mhd':
+            vectors = {'v': sample(), 'B': sample(project=True)}
+            r = sample()[0]
+            rho = r / (2 * np.abs(real(r)).max())  # |δρ| <= 0.5
+            rho[0, 0, 0] += n ** 3
+            self.hat['rho'] = rho
+        elif model == 'maxwell':
+            vectors = {name: sample(project=True) for name in ('E', 'B')}
+        elif model == 'navier_stokes':
+            low &= 4 * np.abs(self.K).max(0) < n  # Products v_i v_j must lie below the Nyquist frequency.
+            vectors = {'v': sample(project=True)}
+        else:
+            raise ValueError(f'unknown field model: {model}')
+
+        for name, f in vectors.items():
+            f /= real(f).std()
+            self.hat.update({name + x: f[i] for i, x in enumerate(AXES)})
+        if model == 'navier_stokes':
+            v = real(vectors['v'])
+            flux = np.fft.fftn(v[:, None] * v[None, :], axes=(-3, -2, -1))
+            # Solve Δp = -div(div(v⊗v)) with zero mean on the periodic grid.
+            self.hat['p'] = -np.einsum('i...,j...,ij...->...', self.K, self.K, flux) / denominator
         super().__init__({e: np.eye(3)[:, [i]] for i, e in enumerate(E)})
 
     def __missing__(self, s):

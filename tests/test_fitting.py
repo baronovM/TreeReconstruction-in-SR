@@ -67,6 +67,14 @@ class TestFit(unittest.TestCase):
     def test_lv(self):
         self.check_true_tree('lv')
 
+    def test_zero_target_uses_absolute_rmse(self):
+        x = sp.Symbol('x')
+        data, y = {x: np.ones(3)}, np.zeros(3)
+        for method in ('ls+lm', 'lm'):
+            with self.subTest(method=method):
+                self.assertEqual(fit(sp.S.Zero, data, y, {}, method)[0], 0)
+                self.assertEqual(fit(x, data, y, {}, method)[0], 1)
+
     def test_wrong_tree_fits_badly(self):
         exp = Experiment('vdp')
         rng = np.random.default_rng(0)

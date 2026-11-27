@@ -17,7 +17,9 @@ TITLES = {'exact': r'exact match $\hat{M} = M$', 'sympy': 'symbolic equivalence'
           'fit ls+lm': 'data fit, LS + LM', 'fit lm': 'data fit, LM', 'zss': 'mean tree edit distance'}
 label = lambda m: m.upper().replace('KMST', 'k-MST').replace('_', '+').replace('PRIM', 'Prim')
 TEX = {'dx': r'\dot{x}', 'ddx': r'\ddot{x}', 'dy': r'\dot{y}', 'dz': r'\dot{z}', 'v': r'\mathbf{v}', 'B': r'\mathbf{B}',
-       'drho': r'\partial_t \rho', 'dm': r'\partial_t (\rho \mathbf{v})', 'dB': r'\partial_t \mathbf{B}'}
+       'drho': r'\partial_t \rho', 'dm': r'\partial_t (\rho \mathbf{v})', 'dB': r'\partial_t \mathbf{B}',
+       'E': r'\mathbf{E}', 'dE': r'\partial_t \mathbf{E}', 'dv': r'\partial_t \mathbf{v}',
+       'divE': r'\nabla\cdot\mathbf{E}', 'divB': r'\nabla\cdot\mathbf{B}', 'divV': r'\nabla\cdot\mathbf{v}'}
 tex = lambda v: f'${TEX.get(v, sp.latex(sp.Symbol(v)))}$'
 
 
@@ -122,7 +124,7 @@ def plot_tree(exp, rng, alpha=0.7, method='prim'):
         for ax, (A, title) in zip(axes[0], [(M, 'M (true)'), (P, rf'noisy M, $\alpha$={alpha}')]):
             ax.imshow(A, cmap='Greys', vmin=0, vmax=1)
             ax.set_xticks(range(len(G.cols)), [tex(c) if c in G.variables else c for c in G.cols],
-                          rotation=45 if len(G.cols) > 8 else 0)
+                          rotation=45 if len(G.cols) >= 8 else 0)
             ax.set_yticks(range(len(G.rows)), G.rows)
             ax.tick_params(labelsize=22)
             ax.set_title(title, fontsize=22)

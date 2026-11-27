@@ -47,6 +47,35 @@ class TestData(unittest.TestCase):
         self.assertTrue(np.isfinite(ys).all())
         np.testing.assert_allclose(ys, [sigma * (y - x), rho * x - x * z - y, x * y - beta * z], atol=1e-10)
 
+    def test_maxwell_fields(self):
+        exp = Experiment('maxwell')
+        rng = np.random.default_rng(0)
+        data, (dE, dB, divE, divB) = exp.simulate(exp.sample_params(rng), rng)
+
+        def curl(name):
+            return np.array([data[Field(name + b + '_' + a)] - data[Field(name + a + '_' + b)]
+                             for a, b in ('yz', 'zx', 'xy')])
+
+        np.testing.assert_allclose(dE, curl('B'), atol=1e-12)
+        np.testing.assert_allclose(dB, -curl('E'), atol=1e-12)
+        np.testing.assert_allclose([divE, divB], 0, atol=1e-12)
+
+    def test_navier_stokes_fields(self):
+        exp = Experiment('navier_stokes')
+        rng = np.random.default_rng(0)
+        values = exp.sample_params(rng)
+        data, (dv, divV) = exp.simulate(values, rng)
+        nu = -next(v for p, v in values.items() if p.name == 'neg_nu')
+        for i, b in enumerate('xyz'):
+            advection = sum(data[Field('v' + a)] * data[Field(f'v{b}_{a}')] for a in 'xyz')
+            laplacian = sum(data[Field(f'v{b}_{a}{a}')] for a in 'xyz')
+            np.testing.assert_allclose(dv[i], -advection - data[Field('p_' + b)] + nu * laplacian, atol=1e-12)
+        np.testing.assert_allclose(divV, 0, atol=1e-12)
+        # The pressure makes the instantaneous acceleration divergence-free as well.
+        dv_hat = np.fft.fftn(dv.reshape(data.K.shape), axes=(-3, -2, -1))
+        div_dv = np.fft.ifftn(1j * (data.K * dv_hat).sum(0))
+        np.testing.assert_allclose(div_dv, 0, atol=1e-12)
+
 
 class TestEquation(unittest.TestCase):
     def test_structure(self):
