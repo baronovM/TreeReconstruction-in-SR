@@ -65,12 +65,12 @@ The symbolic regression is a method to construct a~non-linear model to fit data.
 M \arrow[r, "\nu_\alpha"] \arrow[d, "\Phi"']
   \arrow[rr, dashed, no head, bend left=25, "\hat M\mathrel{\overset{?}{=}}M"]
   & P \arrow[r, "R"] & \hat M \arrow[d, "\Phi"]\\
-f_M(\cdot;\tht) \arrow[d, "\kappa"'] \arrow[dd, bend right=35, "\text{при }\tht^\star"']
-  & & f_{\hat M}(\cdot;\tht) \arrow[d, "\kappa"] \arrow[dd, bend left=35, "F_D"]\\
+f_M(\cdot, \tht) \arrow[d, "\kappa"'] \arrow[dd, bend right=35, "\text{при }\tht^\star"']
+  & & f_{\hat M}(\cdot,\tht) \arrow[d, "\kappa"] \arrow[dd, bend left=35, "F_D"]\\
 \{\varphi_k\} \arrow[rr, dashed, no head, "\overset{?}{=}"]
   & & \{\hat\varphi_k\}\\
 \mathbf y \arrow[rr, dashed, no head, "\overset{?}{\approx}"]
-  & & f_{\hat M}(X;\hat{\tht})
+  & & f_{\hat M}(X,\hat{\tht})
 \end{tikzcd}
 \caption{Схема эксперимента. $\Phi$ переводит матрицу в параметрическую формулу, $\kappa$ сопоставляет формуле её базис, а $F_D$ возвращает прогноз на входах $X=(\vx_i)_{i=1}^n$ после подбора параметров по $D$. Пунктиром отмечены сравниваемые величины.}
 \label{fig:intro-recovery}
@@ -293,23 +293,27 @@ f(\vx;\tht)=\sum_{k} c_k(\boldsymbol{\xi})\,\varphi_k(\vx;\boldsymbol{\eta}),
 \end{gather*}
 Здесь $\mathrm{mul}$ умножает скаляр на вектор, $\mathrm{outer}(\mathbf u,\mathbf w)=\mathbf u\otimes\mathbf w$, а $\mathrm{sq}(\mathbf B)=\mathbf B\otimes\mathbf B$. Аргумент типа~$\tau$ может занимать только вершина того же типа. В уравнении плотности коэффициент $k_\rho$ умножает дивергенцию. В уравнении импульса $\mathrm{sub}$ вычисляет взвешенную сумму тензоров с коэффициентами $(k_v,k_B)$, а $\mathrm{add}$ суммирует дивергенцию и градиент с коэффициентами $(k_m,c_p)$. При генерации данных $(k_\rho,k_v,k_B,k_m)=(-1,1,-1,-1)$, а для $c_p=-c^2$ заданы $c_p^0=-1$ и стандартное отклонение $0.1$.
 
+\begin{hm}
 \paragraph{Уравнения Максвелла в вакууме.}
-Пусть $\mathbf E$ и $\mathbf B$ "--- электрическое поле и магнитная индукция. В единицах, в которых скорость света равна единице, уравнения в отсутствие зарядов и токов имеют вид~\cite{staelinmaxwell}
+$\mathbf E$ и $\mathbf B$ "--- электрическое поле и магнитная индукция, пусть $c = 1$, а токов и зарядов в рассматриваемой области нет. Тогда уравнения Максвелла примут вид ~\cite{staelinmaxwell}
 \[
 \partial_t\mathbf E=\nabla\times\mathbf B,\qquad
 \partial_t\mathbf B=-\nabla\times\mathbf E,\qquad
 \nabla\!\cdot\mathbf E=0,\qquad \nabla\!\cdot\mathbf B=0.
 \]
+\end{hm}
 Над общими входами $(\mathbf E,\mathbf B)$ строятся четыре дерева: два с ротором в корне и два с дивергенцией в корне. В дереве для $\partial_t\mathbf B$ ротор умножается на коэффициент $k_F$ с номиналом $-1$ и нулевым стандартным отклонением.
 
+\begin{hm}
 \paragraph{Уравнения Навье--Стокса для несжимаемой жидкости.}
-Для скорости $\mathbf v$, кинематического давления $p$ и постоянной кинематической вязкости $\nu$ уравнение импульса записываем в виде~\cite{mitnavierstokes}
+$\mathbf v$ --- скорость, $p$ --- кинематическое давление, $\nu$ --- постоянная кинематическая вязкость. Уравнение импульса принимает вид~\cite{mitnavierstokes}
 \[
 \partial_t\mathbf v =
   -\nabla\!\cdot(\mathbf v\otimes\mathbf v)-\nabla p
   -\nu\,\nabla\times(\nabla\times\mathbf v),\qquad
 \nabla\!\cdot\mathbf v=0.
 \]
+\end{hm}
 Вязкий член следует из тождества $\Delta\mathbf v=\nabla(\nabla\!\cdot\mathbf v)-\nabla\times(\nabla\times\mathbf v)$. Входы модели "--- $(p,\mathbf v)$. В дереве уравнения импульса узел взвешенной суммы объединяет $\mathrm{div}_T(\mathrm{sq}(\mathbf v))$, $\mathrm{grad}(p)$ и два последовательно применённых ротора $\mathrm{curl}(\mathrm{curl}_v(\mathbf v))$. Коэффициенты суммы $(k_a,k_p,k_\nu)$ при генерации равны $(-1,-1,-\nu)$, где $\nu\sim\mathcal N(0.1,0.01^2)$. Условию несжимаемости соответствует дерево $\mathrm{div}(\mathbf v)$.
 
 \end{new}
