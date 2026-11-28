@@ -72,7 +72,7 @@ Figure~\ref{fig:sr-pipeline} summarizes the probabilistic symbolic regression pi
 \node[stage] (data) {Dataset\\$D$};
 \node[stage, right=of data] (prob) {Edge probabilities\\$P$};
 \node[stage, right=of prob] (tree) {Tree structure\\$\hat M$};
-\node[stage, right=of tree] (model) {Fitted model\\$f_{\hat M}(\vx;\hat{\tht})$};
+\node[stage, right=of tree] (model) {Fitted model\\$f_{\hat M}(\vx,\hat{\tht})$};
 \draw[->] (data) -- (prob);
 \draw[->, very thick] (prob) -- node[above] {$R$} (tree);
 \draw[->] (tree) -- (model);
@@ -85,8 +85,9 @@ Figure~\ref{fig:sr-pipeline} summarizes the probabilistic symbolic regression pi
 \begin{hm}
 В нашем вычислительном эксперименте исходная матрица $M$ известна из истинной формулы рассматриваемой физической модели. Матрица вероятностей рёбер $P=\nu_\alpha(M)$ получается зашумлением $M$ с последующей нормировкой, где $\alpha$ задаёт уровень шума.
 % Значения целевых признаков для зафиксированной матрицы и векторе параметров $y_i=f_M(\vx_i;\tht^\star)$ вычисляются по исходной формуле при заданных параметрах $\tht^\star$.
+
+Диаграмма на рис.~\ref{fig:intro-recovery} показывает схему эксперимента и различные способы определения <<качества>> восстановления. По структуре проверяются точное совпадение матриц и редакционное расстояние деревьев, по задаваемым ими формулам совпадение множеств базисных функций из~\eqref{eq:linearize}, по генерируемым ими данным расхождение между значениями восстановленной и исходной формул на одних и тех же входах (разд.~\ref{sec:opt}).
 \end{hm}
-Диаграмма на рис.~\ref{fig:intro-recovery} показывает, что можно сравнить после восстановления. По структуре проверяются точное совпадение матриц и редакционное расстояние деревьев, по формулам "--- совпадение множеств базисных функций из~\eqref{eq:linearize}, по данным "--- расхождение между значениями восстановленной и исходной формул на одних и тех же входах (разд.~\ref{sec:opt}).
 
 \begin{figure}[!ht]
 \centering
