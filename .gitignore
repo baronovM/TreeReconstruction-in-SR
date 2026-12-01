@@ -2,3 +2,6 @@
 __pycache__/
 .idea
 figures/
+!/paper/figures/
+/paper/figures/*
+!/paper/figures/field_recovery.pdf

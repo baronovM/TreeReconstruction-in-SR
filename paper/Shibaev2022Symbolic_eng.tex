@@ -41,6 +41,12 @@ This paper investigates the problem of regression model generation. A model is a
  We compare depth-first search, breadth-first search, and a constrained variant of Prim's algorithm with four approaches based on prize-collecting Steiner trees (PCST), using noisy adjacency matrices from six physical models, including the vacuum Maxwell and incompressible Navier--Stokes equations.\end{new}
 \end{abstract}
 
+\begin{abstract}
+	\begin{hm}
+		содержимое...
+	\end{hm}
+\end{abstract}
+
 {\bf Keywords:} symbolic regression; linear programming; superposition; minimum spanning tree; adjacency matrix
 
 \section{Introduction}
@@ -442,6 +448,32 @@ f(\vx;\tht)=f_0(\vx;\tht_N)+A(\vx;\tht_N)\,\tht_L,
         \hline
     \end{tabular}
     \end{hm}
+    \begin{new}
+    \centering
+    \vspace{0.6em}
+
+    \small Исходное дерево и неиспользованные вершины расширенного словаря:
+
+    \noindent\makebox[\linewidth][c]{%
+    \begin{tikzpicture}[every node/.style={circle, draw=red!60, fill=red!5,
+        very thick, minimum size=7mm, inner sep=1pt},
+        level distance=12mm, level 2/.style={sibling distance=28mm},
+        edge from parent/.style={draw, -stealth}]
+      \node (root) {$\ast$}
+        child {node {$\mathrm{add}$}
+          child {node {$\mathrm{div}_T$}
+            child {node {$\mathrm{sq}$}
+              child {node {$\mathbf v$}}}}
+          child {node {$\mathrm{grad}$}
+            child {node {$p$}}}
+          child {node {$\mathrm{curl}$}
+            child {node {$\mathrm{curl}_v$}
+              child {node {$\mathbf v$}}}}};
+      \node at ([xshift=50mm,yshift=-12mm]root) {$\mathrm{grad}_2$};
+      \node at ([xshift=50mm,yshift=-24mm]root) {$\mathrm{div}_2$};
+      \node at ([xshift=50mm,yshift=-36mm]root) {$\mathrm{curl}_2$};
+    \end{tikzpicture}}\par
+    \end{new}
 \end{table}
 
 State the problem of the model structure reconstruction. There given a collection of sample sets~$\{D_k\}$. Each sample set~$D_k$ corresponds to its model to fit. This model has the structure~$M_k$. So there is a collection of pairs: a sample set and its model structure,~$\{(D_k, M_k)\}$.
@@ -733,6 +765,17 @@ Table~\ref{table:main_algs_local} shows the reconstruction quality of the seven 
   \includegraphics[width=\linewidth]{vdp_phase}
   \caption{\protect\foreignlanguage{russian}{Осциллятор Ван дер Поля. Слева фазовый портрет при номинальных параметрах, справа траектории при трёх выборках параметров из априорных распределений.}}
   \label{fig:vdp-phase}
+\end{figure}
+
+\begin{new}
+На рис.~\ref{fig:field-recovery} показано, как восстановленная композиция операторов задаёт мгновенную правую часть уравнения на том же снимке поля. В примере для уравнения Навье--Стокса в вязкой ветви вместо скорости выбран градиент давления. Ротор градиента равен нулю, поэтому подгонка коэффициентов не возвращает исчезнувший вязкий член.
+\end{new}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{field_recovery.pdf}
+  \caption{\protect\foreignlanguage{russian}{Срезы $z=\pi$ синтетических снимков в плоскости $(x,y)$ для уравнений Навье--Стокса, Максвелла и изотермической МГД. Слева цветом показана норма одного из входных векторов, стрелками --- его проекция на плоскость. В центре --- компонента по $z$ точной и восстановленной правых частей с общей шкалой для каждой пары. Справа --- дерево, восстановленное алгоритмом Прима по $P$ при $\alpha=0.70$ на расширенном словаре; штрихом и цветом выделены дополнительные узлы словаря. В деревьях $\otimes$ обозначает $\mathbf v\otimes\mathbf v$, $\Sigma$ --- взвешенную сумму. Свободные коэффициенты, если они есть, найдены методом МНК + LM. NRMSE рассчитана по трём компонентам на всей сетке $12^3$, TED --- редакционное расстояние до исходного дерева. Показаны отдельные реализации шума, иллюстрирующие точное и неточное восстановление.}}
+  \label{fig:field-recovery}
 \end{figure}
 
 \begin{figure}[!htbp]
