@@ -3,9 +3,10 @@ import unittest
 import numpy as np
 
 from symreg.experiment import Experiment, noisy
+from symreg.exact import rooted_pcst
 from symreg.models import MODELS
 from symreg.recovery import METHODS, restore
-from symreg.trees import Grammar, Node
+from symreg.trees import Grammar, Node, log_likelihood
 
 
 def equations():
@@ -16,6 +17,29 @@ def equations():
 
 
 class TestRestore(unittest.TestCase):
+    def test_ilp_matches_exhaustive_search_with_optional_functions(self):
+        G = Grammar([Node('a', 'sq', 1), Node('b', 'sq', 1)], ['x'])
+        P = np.array([[0.7, 0.1, 0.9], [0, 0.99, 0.6], [0.98, 0, 0.2]])
+        matrices = [G.to_matrix(G.parse(f)) for f in ('x', 'a(x)', 'b(x)', 'a(b(x))', 'b(a(x))')]
+        A = restore('ilp', P, G.ins, G.types)
+        expected = max(matrices, key=lambda M: log_likelihood(M, P))
+        np.testing.assert_array_equal(A, expected)
+
+    def test_ilp_respects_typed_arity_and_recovers_noiseless_matrices(self):
+        rng = np.random.default_rng(42)
+        for tag, eq in equations():
+            with self.subTest(eq=tag):
+                np.testing.assert_array_equal(restore('ilp', eq.M, eq.G.ins, eq.G.types), eq.M)
+                P = noisy(eq.M, rng.uniform(-1, 1, eq.M.shape), 1.0)
+                A = restore('ilp', P, eq.G.ins, eq.G.types)
+                np.testing.assert_array_equal(eq.G.to_matrix(eq.G.from_matrix(A)), A)
+                self.assertGreaterEqual(log_likelihood(A, P) + 1e-8, log_likelihood(eq.M, P))
+
+    def test_exact_pcst_connects_prizes_to_root(self):
+        P = np.array([[0., 0.9, 0.1, 0.1], [0., 0., 0.95, 0.1],
+                      [0., 0.95, 0., 0.1], [0., 0.1, 0.1, 0.]])
+        self.assertEqual(set(map(tuple, rooted_pcst(P, 4, 0.5, 1e-4))), {(0, 1), (1, 2)})
+
     def test_noiseless_is_exact(self):
         for tag, eq in equations():
             for method in METHODS:

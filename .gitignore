@@ -5,3 +5,4 @@ figures/
 !/paper/figures/
 /paper/figures/*
 !/paper/figures/field_recovery.pdf
+!/paper/figures/baseline_scatter.pdf

@@ -1,10 +1,12 @@
-# Build M from the model, add U(-a, a) noise, normalize, recover the tree, and validate it.
+# Build M from the model, perturb its entries, recover the tree, and validate it.
 # Treat the equations in an ODE system separately. Each right-hand side has its own tree and M.
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import sympy as sp
 from scipy.integrate import solve_ivp
+from scipy.special import expit, ndtri
 from tqdm import tqdm
 
 from .fitting import canonical, fit, nonlinear_params
@@ -15,6 +17,7 @@ from .trees import Grammar
 FIT_METHODS = ['ls+lm', 'lm']
 FIT_TOL = 1e-3  # A fit succeeds when NRMSE after refitting falls below this threshold.
 FIG = Path('figures')  # Saved results (.npz) and figures.
+LOGIT_CENTER = np.log(9)  # Reference probabilities 0.1 and 0.9.
 
 
 class Equation:
@@ -47,9 +50,16 @@ def noisy(M, U, alpha):
     return (N - N.min()) / (N.max() - N.min())
 
 
+def logit_normal(M, Z, alpha):
+    if alpha == 0:
+        return M.copy()
+    # Match the uniform protocol's noise SD relative to the separation of the two centers.
+    return expit(LOGIT_CENTER * ((2 * M - 1) + 2 * alpha * Z / np.sqrt(3)))
+
+
 class Experiment:
     # Select a model from MODELS and use its exact dictionary or include extra nodes with extra=True.
-    def __init__(self, name, extra=False):
+    def __init__(self, name, extra=False, *, methods=METHODS):
         self.name, self.model = name, MODELS[name]
         self.dict = 'extra_dict' if extra else 'exact_dict'
         m = self.model
@@ -57,6 +67,8 @@ class Experiment:
                     for t, f, nodes in m['equations']]
         self.prior = {p: v for eq in self.eqs for p, v in eq.G.prior.items()}
         self.parts = [eq.target for eq in self.eqs] + ['system'] * (len(self.eqs) > 1)
+        self.methods = tuple(methods)
+        self.recovery_seconds = {}
 
     def sample_params(self, rng):
         return {p: m + s * rng.standard_normal() for p, (m, s) in self.prior.items()}
@@ -78,27 +90,40 @@ class Experiment:
             data = dict(zip(symbols, args(ts, sol.y)))
         return data, [eq.G.evaluate(eq.tree, data, values) for eq in self.eqs]
 
-    def run(self, repeats, trials, alphas, seed=0):
+    def run(self, repeats, trials, alphas, seed=0, *, noise='uniform', time_recovery=True):
         # Return acc[part][criterion] and zss[part] with axes [repeat, algorithm, alpha], plus the number of invalid trees.
         # For a system, every equation must succeed on the same trial. Sum zss over equations.
         rng = np.random.default_rng(seed)
+        perturb = {'uniform': noisy, 'logit-normal': logit_normal}[noise]
         crit = ['exact', 'sympy', 'zss=0'] + [f'fit {m}' for m in FIT_METHODS]
-        shape = (len(METHODS), len(alphas))
+        shape = (len(self.methods), len(alphas))
         acc = {p: np.zeros((repeats, len(crit), *shape)) for p in self.parts}
         zss_mean = {p: np.zeros((repeats, *shape)) for p in self.parts}
+        self.recovery_seconds = {p: np.zeros((repeats, trials, *shape)) for p in self.parts} if time_recovery else {}
         invalid = 0
         for r in tqdm(range(repeats), desc=f'{self.name} {self.dict}'):
             data, ys = self.simulate(self.sample_params(rng), rng)
             fits = {}
-            for _ in range(trials):
+            for trial in range(trials):
                 hits, dists = [], []
                 for eq, y in zip(self.eqs, ys):
                     U = rng.uniform(-1, 1, eq.M.shape)  # Scale the same noise draw by each alpha.
+                    if noise == 'logit-normal':
+                        # Pair the entrywise quantiles and keep the RNG state identical for the data.
+                        q = (U + 1) / 2
+                        U = ndtri(np.clip(q, np.finfo(float).eps, 1 - np.finfo(float).eps))
                     h, d = np.zeros((len(crit), *shape)), np.zeros(shape)
                     for k, alpha in enumerate(alphas):
-                        P = noisy(eq.M, U, alpha)
-                        for a, method in enumerate(METHODS):
+                        P = perturb(eq.M, U, alpha)
+                        for a, method in enumerate(self.methods):
+                            if time_recovery:
+                                start = perf_counter()
                             Mr = restore(method, P, eq.G.ins, eq.G.types)
+                            if time_recovery:
+                                seconds = perf_counter() - start
+                                self.recovery_seconds[eq.target][r, trial, a, k] = seconds
+                                if len(self.eqs) > 1:
+                                    self.recovery_seconds['system'][r, trial, a, k] += seconds
                             s = eq.structure(Mr)
                             if s is None:
                                 invalid += 1
@@ -123,8 +148,12 @@ class Experiment:
     def save(self, alphas, acc, zss_mean):
         FIG.mkdir(parents=True, exist_ok=True)
         for p in acc:
-            np.savez(FIG / f'{self.name}_results_{self.dict}_{p}.npz', alphas=alphas, methods=METHODS,
-                     zss=zss_mean[p], **{k.replace(' ', '_'): v for k, v in acc[p].items()})
+            values = {k.replace(' ', '_'): v for k, v in acc[p].items()}
+            if p in self.recovery_seconds:
+                # Axes: repeat, noise trial, method, alpha. System time sums the equation times.
+                values['recovery_seconds'] = self.recovery_seconds[p]
+            np.savez(FIG / f'{self.name}_results_{self.dict}_{p}.npz', alphas=alphas, methods=self.methods,
+                     zss=zss_mean[p], **values)
 
     def describe(self):
         lines = []
@@ -139,13 +168,14 @@ class Experiment:
 
 def load(name, tag):
     # tag = '<dictionary>_<part>'. Return alphas, methods, zss, and acc[criterion].
-    d = dict(np.load(FIG / f'{name}_results_{tag}.npz'))
+    with np.load(FIG / f'{name}_results_{tag}.npz') as archive:
+        d = {key: archive[key] for key in archive.files if key != 'recovery_seconds'}
     return d.pop('alphas'), d.pop('methods'), d.pop('zss'), {k.replace('_', ' '): v for k, v in d.items()}
 
 
 def table(alphas, acc, methods=METHODS, every=8):
     # Mean accuracy across repeats for each criterion at selected alpha values.
-    step = len(alphas) // every
+    step = max(1, len(alphas) // every)
     rows = ['alpha: ' + str(alphas[::step].round(2).tolist())]
     for c, v in acc.items():
         rows.append(f'{c:>10}: ' + str({m: v[:, a].mean(0)[::step].round(2).tolist() for a, m in enumerate(methods)}))

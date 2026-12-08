@@ -2,6 +2,8 @@
 # Columns start with the root (always zero), followed by functions and variables.
 import numpy as np
 
+from .exact import rooted_pcst, typed_tree
+
 try:
     import pcst_fast
 except ImportError:
@@ -78,24 +80,29 @@ def _pcst(P, nf, prize, eps):
 def restore(method, P, ins, types, eps=1e-4, prize=0.5):
     # P has shape (1 + F) x (F + V) in the trees.Grammar layout. ins and types come from Grammar.
     # Each slot takes a column of the same type. The returned binary matrix has the same shape as P.
+    if method == 'ilp':
+        return typed_tree(P, ins, types)
     P = np.hstack([np.zeros((P.shape[0], 1)), P])
     nf, types = P.shape[0], [None] + list(types)
     of = {t: np.array([c is t for c in types]) for s in ins for t in s}
     base = method
-    if method.startswith('kmst'):
+    if method == 'pcst_exact_prim':
+        chosen = rooted_pcst(P, nf, prize, eps)
+        base = 'prim'
+    elif method.startswith('kmst'):
         if pcst_fast is None:
             raise ImportError('pcst_fast is not installed')
         chosen = _pcst(P, nf, prize, eps)
-        if method == 'kmst':
-            if len(chosen):
-                P[:, :nf] = 0
-                P[chosen[:, 0], chosen[:, 1]] = P[chosen[:, 1], chosen[:, 0]] = 1
-            base = 'dfs'
-        else:
-            for i, j in chosen:
-                P[i, j] = (P[i, j] + 1) / 2
-                P[j, i] = (P[j, i] + 1) / 2
-            base = method.split('_')[1]
+        base = 'dfs' if method == 'kmst' else method.split('_')[1]
+    else:
+        chosen = ()
+    if method == 'kmst' and len(chosen):
+        P[:, :nf] = 0
+        P[chosen[:, 0], chosen[:, 1]] = P[chosen[:, 1], chosen[:, 0]] = 1
+    elif method != 'kmst':
+        for i, j in chosen:
+            P[i, j] = (P[i, j] + 1) / 2
+            P[j, i] = (P[j, i] + 1) / 2
     if base == 'dfs':
         A = _greedy(P, ins, of, nf, eps, True)
     elif base == 'bfs':
@@ -108,3 +115,4 @@ def restore(method, P, ins, types, eps=1e-4, prize=0.5):
 
 
 METHODS = ['dfs', 'bfs', 'prim'] + (['kmst', 'kmst_dfs', 'kmst_bfs', 'kmst_prim'] if pcst_fast else [])
+BASELINES = ['ilp', 'pcst_exact_prim']

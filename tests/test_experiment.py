@@ -5,7 +5,7 @@ from unittest import mock
 
 import numpy as np
 
-from symreg.experiment import Experiment, load, noisy
+from symreg.experiment import Experiment, load, logit_normal, noisy
 from symreg.models import Fields
 from symreg.trees import Field
 
@@ -17,6 +17,15 @@ class TestNoise(unittest.TestCase):
         np.testing.assert_array_equal(noisy(M, U, 0), M)
         P = noisy(M, U, 0.7)
         self.assertEqual((P.min(), P.max()), (0, 1))
+
+    def test_logit_normal(self):
+        M = np.array([[0, 1]])
+        Z = np.array([[1.0, -1.0]])
+        np.testing.assert_array_equal(logit_normal(M, Z, 0), M)
+        np.testing.assert_allclose(logit_normal(M, np.zeros_like(Z), 1), [[0.1, 0.9]])
+        P = logit_normal(M, Z, 1)
+        self.assertTrue(((0 < P) & (P < 1)).all())
+        self.assertGreater(P[0, 0], P[0, 1])
 
 
 class TestData(unittest.TestCase):
@@ -110,6 +119,11 @@ class TestRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch('symreg.experiment.FIG', Path(d)):
             exp.save(alphas, acc, zss)
             a, methods, z, acc2 = load('lv', 'exact_dict_system')
+            with np.load(Path(d) / 'lv_results_exact_dict_system.npz') as archive:
+                seconds = archive['recovery_seconds']
+                self.assertEqual(seconds.shape, (2, 2, len(methods), len(alphas)))
+                self.assertTrue((seconds > 0).all())
+                np.testing.assert_array_equal(seconds, exp.recovery_seconds['dx'] + exp.recovery_seconds['dy'])
         np.testing.assert_array_equal(a, alphas)
         np.testing.assert_array_equal(z, zss['system'])
         np.testing.assert_array_equal(acc2['fit ls+lm'], acc['system']['fit ls+lm'])
