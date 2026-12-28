@@ -48,6 +48,8 @@ def main():
             style = '--' if method.startswith('kmst') else '-'
             for row, values in enumerate((accuracy[0], milliseconds)):
                 axes[row, column].plot(alphas, values[i], style, marker='o', markersize=4, label=label(method))
+            if method == 'pcst_exact_prim':
+                continue
             for row, criterion in enumerate(accuracy):
                 scatter_axes[row, column].scatter(milliseconds[i, k], criterion[i, k], s=90,
                                                   marker=markers[i % len(markers)], label=label(method),
@@ -71,7 +73,7 @@ def main():
         scatter_axes[row, 0].set_ylabel(ylabel)
     scatter.suptitle(rf'Noise level $\alpha = {alphas[k]:g}$')
     scatter.legend(*scatter_axes[0, 0].get_legend_handles_labels(), loc='outside lower center',
-                   ncols=5, frameon=False, fontsize=11)
+                   ncols=4, frameon=False, fontsize=11)
     scatter.savefig(args.scatter_output or args.results / 'baseline_scatter.png', dpi=150)
     plt.close(scatter)
 
