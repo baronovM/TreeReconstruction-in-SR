@@ -13,7 +13,7 @@ from .trees import log_likelihood
 
 plt.rcParams.update({'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'dejavuserif',
                      'font.size': 16, 'axes.titlesize': 17, 'legend.fontsize': 14})
-TITLES = {'exact': r'exact match $\hat{M} = M$', 'sympy': 'symbolic equivalence', 'zss=0': 'zero tree edit distance',
+TITLES = {'exact': r'exact match $\widehat{\mathbf{Z}} = \mathbf{Z}^\star$', 'sympy': 'basis match', 'zss=0': 'zero tree edit distance',
           'fit ls+lm': 'data fit, LS + LM', 'fit lm': 'data fit, LM', 'zss': 'mean tree edit distance'}
 label = lambda m: ('Exact PCST + Prim' if m == 'pcst_exact_prim' else
                    m.upper().replace('KMST', 'k-MST').replace('_', '+').replace('PRIM', 'Prim'))
@@ -32,8 +32,8 @@ def grid(ax):
 
 def plot_accuracy(name, tag, alphas, acc, zss_mean, methods=METHODS):
     # tag = '<dictionary>_<part>'. Thin lines show repeats and the thick line shows their mean.
-    panels = list(acc.items()) + [('zss', zss_mean)]
-    fig, axes = plt.subplots(2, 3, figsize=(16, 10), sharex=True)
+    panels = [(key, values) for key, values in acc.items() if key not in ('sympy', 'zss=0')] + [('zss', zss_mean)]
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10), sharex=True)
     colors = plt.cm.tab10.colors
     for ax, (crit, res) in zip(axes.flat, panels):
         for a, method in enumerate(methods):
@@ -47,15 +47,15 @@ def plot_accuracy(name, tag, alphas, acc, zss_mean, methods=METHODS):
         ax.set_xlabel(r'noise level $\alpha$')
     for ax in axes[:, 0]:
         ax.set_ylabel('accuracy')
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc='lower center', ncol=len(methods), frameon=False)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc='lower center', ncol=4, frameon=False)
     fig.suptitle(f'{MODELS[name]["title"]}: {tag.replace("_", " ")}')
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(ex.FIG / f'{name}_accuracy_{tag}.png', dpi=150)
     plt.close(fig)
 
 
 def plot_summary(parts=(('vdp', ''), ('lv', '_system'), ('lorenz', '_system'), ('mhd', '_system')), method='prim'):
-    # Summary for Prim and three criteria. Solid lines show the exact dictionary and dashed lines show the extended dictionary.
+    # Summary for Prim and two criteria. Solid lines show the exact dictionary and dashed lines show the extended dictionary.
     columns = min(len(parts), 3) if len(parts) != 4 else 2
     rows = (len(parts) + columns - 1) // columns
     fig, axes = plt.subplots(rows, columns, figsize=(6 * columns, 4.5 * rows + 1), sharey=True, squeeze=False)
@@ -63,8 +63,8 @@ def plot_summary(parts=(('vdp', ''), ('lv', '_system'), ('lorenz', '_system'), (
         for tag, ls in [('exact_dict', '-'), ('extra_dict', '--')]:
             alphas, methods, _, acc = load(name, tag + part)
             a = list(methods).index(method)
-            for i, (c, crit) in enumerate(zip(plt.cm.tab10.colors, ['exact', 'sympy', 'fit ls+lm'])):
-                ax.plot(alphas, acc[crit][:, a].mean(0), color=c, ls=ls, lw=5 - 1.5 * i,
+            for i, (c, crit) in enumerate(zip(plt.cm.tab10.colors[::2], ['exact', 'fit ls+lm'])):
+                ax.plot(alphas, acc[crit][:, a].mean(0), color=c, ls=ls, lw=5 - 3 * i,
                         label=f'{TITLES[crit]}, {tag.replace("_", " ")}')
         ax.set(title=MODELS[name]['title'], xlabel=r'noise level $\alpha$')
         grid(ax)

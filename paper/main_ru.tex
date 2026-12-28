@@ -103,20 +103,21 @@ Figure~\ref{fig:sr-pipeline} summarizes the probabilistic symbolic regression pi
 В эксперименте известны исходное дерево $G^\star$, его матрица $\Ztrue=\mZ_{G^\star}$ и параметры $\vw^\star$. Данные $y_i=f_{G^\star}(\vw^\star,\vx_i)$ не зашумляются. Оператор $\nu_\alpha$ задаёт возмущение матрицы связей при уровне шума $\alpha$, так что $\mP=\nu_\alpha(\Ztrue)$.
 % Значения целевых признаков для зафиксированной матрицы и векторе параметров $y_i=f_M(\vx_i;\tht^\star)$ вычисляются по исходной формуле при заданных параметрах $\tht^\star$.
 
-Диаграмма на рис.~\ref{fig:intro-recovery} показывает схему эксперимента и различные способы определения <<качества>> восстановления. По структуре проверяются точное совпадение матриц и редакционное расстояние деревьев, по задаваемым ими формулам совпадение множеств базисных функций из~\eqref{eq:linearize}, по генерируемым ими данным расхождение между значениями восстановленной и исходной формул на одних и тех же входах (разд.~\ref{sec:opt}).
+Диаграмма на рис.~\ref{fig:intro-recovery} показывает схему эксперимента и различные способы определения <<качества>> восстановления. По структуре проверяются точное совпадение матриц и редакционное расстояние деревьев, по порождаемой ею формуле оценивается расхождение между значениями восстановленной и исходной формул на одних и тех же входах (разд.~\ref{sec:opt}).
 \end{hm}
 
 \begin{figure}[!ht]
 \centering
 \ifhighlight\color{blue!75!black}\fi
 \begin{tikzpicture}[x=1cm,y=1cm,font=\small,box/.style={draw,rounded corners=2pt,minimum width=3.9cm,minimum height=7mm},flow/.style={->,semithick}]
-\node at (-4.65,0) {\textbf{Исходная модель}};
-\node at (4.65,0) {\textbf{Восстановленная модель}};
+\node at (-4.65,0) {\textbf{До зашумления}};
+\node at (4.65,0) {\textbf{После восстановления}};
 \node[box] (z) at (-4.65,-0.85) {Матрица $\Ztrue$};
-\node[box] (p) at (0,-0.85) {Вероятности рёбер $\mP$};
+\node[box] (p) at (0,0) [minimum width=2.6cm] {Матрица $\mP$};
 \node[box] (zh) at (4.65,-0.85) {Матрица $\Zhat$};
-\draw[flow] (z) -- node[above] {$\nu_\alpha$} (p);
-\draw[flow] (p) -- node[above] {$\rec$} (zh);
+\draw[flow] (z.north east) -- node[above] {$\nu_\alpha$} (p.west);
+\draw[flow] (p.east) -- node[above] {$\rec$} (zh.north west);
+\draw[dashed] (z) -- node[fill=white] {Совпадение $\Zhat=\Ztrue$} (zh);
 \node[box] (g) at (-4.65,-2.05) {Дерево $G^\star$};
 \node[box] (gh) at (4.65,-2.05) {Дерево $\hat G$};
 \node[box] (f) at (-4.65,-3.25) {Формула $f_{G^\star}(\vw,\cdot)$};
@@ -126,18 +127,13 @@ Figure~\ref{fig:sr-pipeline} summarizes the probabilistic symbolic regression pi
 \draw[flow] (g) -- (f);
 \draw[flow] (gh) -- (fh);
 \draw[dashed] (g) -- node[fill=white] {Редакционное расстояние} (gh);
-\node[box] (b) at (-4.65,-4.55) {Базис $\mathcal B(G^\star)$};
-\node[box] (bh) at (4.65,-4.55) {Базис $\mathcal B(\hat G)$};
-\draw[flow] (f) -- (b);
-\draw[flow] (fh) -- (bh);
-\draw[dashed] (b) -- node[fill=white] {Совпадение базисов} (bh);
-\node[box] (y) at (-4.65,-5.85) {$y_i=f_{G^\star}(\vw^\star,\vx_i)$};
-\node[box] (yh) at (4.65,-5.85) {$\hat y_i=f_{\hat G}(\hat\vw,\vx_i)$};
-\draw[flow] (f.west) -- ++(-0.3,0) |- (y.west);
-\draw[flow] (fh.east) -- ++(0.3,0) |- (yh.east);
+\node[box] (y) at (-4.65,-4.55) {$y_i=f_{G^\star}(\vw^\star,\vx_i)$};
+\node[box] (yh) at (4.65,-4.55) {$\hat y_i=f_{\hat G}(\hat\vw,\vx_i)$};
+\draw[flow] (f) -- (y);
+\draw[flow] (fh) -- (yh);
 \draw[dashed] (y) -- node[fill=white] {Ошибка прогноза} (yh);
 \end{tikzpicture}
-\caption{Схема эксперимента. Шум $\nu_\alpha$ вносят в исходную матрицу связей. По матрице $\mP$ алгоритм $\rec$ восстанавливает $\Zhat$, которую сравнивают с $\Ztrue$ на точное совпадение. Пунктиром показаны остальные сравнения. Параметры $\hat\vw$ оценивают по выборке $D$.}
+\caption{Схема эксперимента. Шум $\nu_\alpha$ вносят в исходную матрицу связей. По матрице $\mP$ алгоритм $\rec$ восстанавливает $\Zhat$, которую сравнивают с $\Ztrue$. Пунктиром отмечены сравниваемые величины. Параметры $\hat\vw$ оценивают по выборке $D$.}
 \label{fig:intro-recovery}
 \end{figure}
 \end{new}
@@ -193,24 +189,88 @@ An alternative solution is based on~$(2-\varepsilon)$ approximation algorithm fo
 % Поэтому мы применяем алгоритм решения PCST к симметризованной матрице, а в последствии применяем один из алгоритмов обхода чтобы получить
 \end{hm}
 
+\section{Постановка задачи}
+\subsection{Выбор регрессионной модели}
+
+Given $D=\{(\vx_i,y_i)\}_{i=1}^m$, select a model $f_G\in\mathcal F$ and its parameters $\vw$ from the parameter space $\mathbb W_G$ by minimizing the squared error:
+\begin{equation}
+\begin{aligned}
+(\hat G,\hat\vw)&\in\arg\min_{G:\,\mZ_G\in\mathcal Z,\;\vw\in\mathbb W_G} S(\vw\mid G,D),\\
+S(\vw\mid G,D)&=\sum_{i=1}^m\|f_G(\vw,\vx_i)-y_i\|^2.
+\end{aligned}
+% \mathbf{f}^{\ast} = \arg\min\limits_{\mathbf{f}\in \mathfrak{F}}L(\mathbf f|\mathbf X,\mathbf y).
+\label{task_1}
+\end{equation}
+The model is a superposition of the primitive functions from some given set. Fig.~\ref{graph} shows an example.
+A model structure is represented by a rooted directed tree whose internal vertices below the root are primitive functions and whose leaves are input variables. The root is denoted by~$\ast$.
+
+We study the reconstruction step separately from parameter estimation. For each of $K$ trials, let $\mZ_k^\star$ denote the true link matrix and $\mP_k$ the corresponding edge probability matrix.
+The reconstruction algorithm $\rec$ returns an admissible matrix
+$
+\Zhat_k=\rec(\mP_k)\in\mathcal Z.
+$
+The fraction of exact recoveries is
+\[
+Q_{\mathrm{exact}}=\frac1K\sum_{k=1}^K\mathbf 1\{\Zhat_k=\mZ_k^\star\}.
+\]
+We evaluate the fit to the data separately, since different trees can represent the same function.
+
+\subsection{Восстановление дерева суперпозиции}
+
+The directed graph $G_0=(V,E)$ contains the candidate edges. Each vertex $v_i$ has a color $t(v_i)=t_i$ specifying its arity. Each edge $e\in E$ has a cost $c_e$. The root $r$ corresponds to the symbol $\ast$ in the link matrix.
+
+The goal is to reconstruct a minimum-weight directed tree~$G$ with the root~$r$. It must cover at least~$k$ vertices in the given graph~$G_0$. And number of tail edges, out-coming from a vertex~$v_i$ of the tree must be less than or equal to~$t_i$. The root~$r$ has one edge,~$t_r=1$.
+
+Formulate this statement in the form of the linear programming problem with integer constraints:
+\begin{align}
+\underset{\substack{x_e, z_S \\ e\in E, S\subseteq V\backslash \{r\}}}{\text{minimize}}\quad & \sum\limits_{e\in E}c_ex_e \nonumber\\
+\text{s.t.\quad} & \sum\limits_{\substack{e\in\delta(S):\\e=(\ast,v_i),~ v_i\in\delta(S)}}x_e + \sum\limits_{T:T\supseteq S}z_T\geqslant 1, & S\subseteq V\backslash \{r\},\nonumber\\
+& \sum\limits_{e\in E:~e=(\ast,v)}x_e\leqslant 1, & v\in V,
+\label{ilp_our}\\
+& \sum\limits_{e\in E:~e=(v,\ast)}x_e\leqslant t_i, & v\in V,\nonumber\\
+& \sum\limits_{S\subseteq V\backslash \{r\}}|S|z_S \leqslant |V|-k,\nonumber\\
+& x_e\in\{0,1\}, & e\in E,\nonumber\\
+& z_S\in\{0,1\}, & S\subseteq V\backslash \{r\},\nonumber
+\end{align}
+where~$x_e = 1$ if edge~$e$ is included into the final superposition and~$x_e = 0$ otherwise, $z_S = 1$ for all vertices excluded from the final superposition. Denote by~$e=(\ast, v)$ a~directed edge with the head~$v$. Denote by~$e=(v, \ast)$ a~directed edge with the tail~$v$.
+
+Every constrain in~\eqref{ilp_our} has its specific purpose.
+The first constraint defines the structure of the solution graph as a tree with the root~$r$.
+The second constraint defines the orientation of the tree: every vertex has no more than one incoming edge.
+The third constraint defines the arity of the used primitive functions, so the number of edges that have a certain vertex as their source is fixed.
+The fourth constraint states that the final tree has at least~$k$ vertices. If all weights are non-negative, the fourth constraint on the minimal number of vertices takes a more strict form: the number of vertices should be exactly $k$. However, the weaker constraint allows to find possible connections with other optimization problems. The exact form of the constraints in~\eqref{ilp_our} has the same goal.
+
+\begin{ru}
+
+\subsection{Выбор целевой функции восстановления}\label{sec:recovery-objective}
+
+	\begin{hm}
+
+Множество $\mathcal Z$ учитывает связность с корнем, арности и типы аргументов. Для кандидата $\mZ\in\mathcal Z$ обозначим через $Z_e$ индикатор включения дуги $e=(i,j)$, а через $p_e=p_{ij}$ её наблюдаемую оценку. Если при фиксированной $\mZ$ оценки $p_e$ условно независимы и имеют плотности $f_b$ при $Z_e=b$, то $p(\mP\mid\mZ)=\prod_e f_{Z_e}(p_e)$. При положительных плотностях
+\[
+  -\log p(\mP\mid\mZ)=C(\mP)+\sum_{e\in E} c_e(p_e)Z_e,\qquad
+  c_e(p)=\log\frac{f_0(p)}{f_1(p)}.
+\]
+Поэтому оценка максимального правдоподобия
+\[
+  \Zhat_{\mathrm{ML}}\in\arg\min_{\mZ\in\mathcal Z}\sum_{e\in E}c_e(p_e)Z_e
+\]
+ минимизирует сумму стоимостей выбранных дуг по $\mZ\in\mathcal Z$. При априорном распределении $\pi(\mZ)$ к этой сумме добавляется член $-\log\pi(\mZ)$.
+ \end{hm}
+
+Разные модели приводят к следующим стоимостям с точностью до общего положительного множителя при отсутствии априорного штрафа.
+\begin{itemize}
+  \item При аддитивном гауссовском шуме $p_e\mid Z_e=b\sim\mathcal N(b,\sigma^2)$ получаем $c_e(p)=1-2p$. Это эквивалентно минимизации $\|\mP-\mZ\|_F^2$.
+  \item При гауссовском шуме в логитах $\operatorname{logit}(p_e)\mid Z_e=b\sim\mathcal N(\mu_b,\sigma^2)$, где $\mu_1>\mu_0$, получаем $c_e(p)=(\mu_0+\mu_1)/2-\operatorname{logit}(p)$. Для симметричных центров, например $\mu_b=\operatorname{logit}(0.1+0.8b)$, стоимость равна $-\operatorname{logit}(p)$.
+  \item При аддитивном равномерном шуме $p_e-Z_e\sim U[-\alpha,\alpha]$ до нормировки все деревья, для которых $|p_e-Z_e|\le\alpha$ на каждой дуге, имеют одинаковое правдоподобие. Общая нормировка матрицы связывает оценки дуг, поэтому произведение одномерных плотностей к нормированным оценкам напрямую неприменимо.
+\end{itemize}
+
+Если $p_e$ оценивает маргинальную вероятность наличия дуги, то минимизация ожидаемого расстояния Хэмминга также даёт стоимость $1-2p_e$: вклад дуги в ожидаемое число ошибок равен $p_e(1-Z_e)+(1-p_e)Z_e$. Этот вывод справедлив и при зависимых дугах. Стоимость $-\operatorname{logit}(p_e)$ имеет отдельное обоснование для MAP-оценки в модели независимых испытаний Бернулли с вероятностями $p_e$, условной на допустимости дерева. Наконец, при фиксированном числе дуг стоимость $1-p_e$, используемая в графовой постановке, эквивалентна $1-2p_e$. При переменном размере дерева эти стоимости по-разному штрафуют добавление дуг.
+\end{ru}
+
 %%% NEW (new) %%%
 \begin{new}
-Для сравнения формул раскроем скобки и сгруппируем слагаемые с одинаковой зависимостью от входных переменных. Параметры, которые встречаются в аргументах функций, например частоту $\omega$ в $\sin(\omega t)$, обозначим через $\boldsymbol\eta$, остальные параметры "--- через $\boldsymbol\xi$. Из каждого слагаемого вынесем в коэффициент все множители, не зависящие от $\vx$ и $\boldsymbol\eta$. Получим
-\begin{equation}\label{eq:linearize}
-f_G(\vw,\vx)=\sum_{k=1}^{s} c_k(\boldsymbol\xi)\,\varphi_k(\vx;\boldsymbol\eta),
-\qquad \mathcal B(G)=\{\varphi_1,\ldots,\varphi_s\}.
-\end{equation}
-Множество $\mathcal B(G)$ будем называть базисом формулы. Например, для осциллятора Ван дер Поля после раскрытия скобок получаем
-\[
-\ddot x=\mu\dot x-\mu x^2\dot x-x+A\sin(\omega t),
-\qquad
-\mathcal B(G)=\{\dot x,x^2\dot x,x,\sin(\omega t)\}.
-\]
-Критерий $\mathcal B(\hat G)=\mathcal B(G^\star)$ не учитывает коэффициенты и связи между ними. Так, замена $\mu\dot x-\mu x^2\dot x$ на $a\dot x+b x^2\dot x$ с независимыми $a$ и $b$ сохраняет базис, хотя в исходной модели $b=-a$. Поэтому совпадение базисов не гарантирует равенства семейств функций.
-\end{new}
-
-\begin{new}
-\subsection{Сопоставление с другими методами}\label{sec:related-methods}
+\section{Сопоставление с другими методами}\label{sec:related-methods}
 Сопоставим методы по входным данным и классу допустимых решений. В данной работе по заданной матрице вероятностей $\mP$ и словарю примитивов восстанавливается бинарная матрица связей дерева суперпозиции. Выделим методы, решающие непосредственно эту задачу, методы восстановления деревьев по весам дуг с другими структурными ограничениями и методы поиска выражений по наблюдениям.
 
 Модифицированные алгоритмы обхода в глубину (DFS), в ширину (BFS) и алгоритм Прима последовательно выбирают дуги с учётом их вероятностей и ограничений на аргументы операций. Варианты на основе PCST сначала строят дерево на симметризованном графе функциональных вершин методом Hegde и соавт.~\cite{hegde2014fast}, после чего восстанавливают суперпозицию. Полный перебор строит все допустимые деревья на заданном словаре и выбирает лучшее по оценке, вычисленной из $\mP$. Эти методы сравниваются в вычислительном эксперименте (табл.~\ref{tab:exhaustive-pilot}).
@@ -288,6 +348,7 @@ Kammerer и соавт.~\cite{kammerer2021enumeration} используют ис
 \end{new}
 
 \begin{new}
+\section{Физические модели и оценивание параметров}
 \subsection{Рассматриваемые модели}
 \begin{hm}
  Рассматриваются 6 физических моделей: осциллятор Ван дер Поля, модель Лотки-Вольтерры, аттрактор Лоренца, уравнения Максвелла в вакууме, уравнения Навье-Стокса для несжимаемой жидкости и изотермическая магнитная гидродинамика. Выбор такого списка был обусловлен намерением проверить работу алгоритмов восстановления с разными типами ограничений. Осциллятор Ван дер Поля даёт одно скалярное уравнение второго порядка с синусоидальным воздействием и нелинейно входящей частотой. Уравнения Максвелла и Навье--Стокса позволяют проверить восстановление формул с ротором и дивергенцией, уравнения изотермической магнитной гидродинамики требуют согласования скалярных, векторных и тензорных аргументов.
@@ -402,20 +463,6 @@ $\mathbf v$ --- скорость, $p$ --- кинематическое давл�
 \end{table}
 %%% /NEW %%%
 
-\section{The regression model selection problem}
-
-Given $D=\{(\vx_i,y_i)\}_{i=1}^m$, select a model $f_G\in\mathcal F$ and its parameters $\vw$ from the parameter space $\mathbb W_G$ by minimizing the squared error:
-\begin{equation}
-\begin{aligned}
-(\hat G,\hat\vw)&\in\arg\min_{G:\,\mZ_G\in\mathcal Z,\;\vw\in\mathbb W_G} S(\vw\mid G,D),\\
-S(\vw\mid G,D)&=\sum_{i=1}^m\|f_G(\vw,\vx_i)-y_i\|^2.
-\end{aligned}
-% \mathbf{f}^{\ast} = \arg\min\limits_{\mathbf{f}\in \mathfrak{F}}L(\mathbf f|\mathbf X,\mathbf y).
-\label{task_1}
-\end{equation}
-The model is a superposition of the primitive functions from some given set. Fig.~\ref{graph} shows an example.
-A model structure is represented by a rooted directed tree whose internal vertices below the root are primitive functions and whose leaves are input variables. The root is denoted by~$\ast$.
-
 %%% NEW (new) %%%
 \begin{new}
 \subsection{Оптимизация параметров}\label{sec:opt}
@@ -434,7 +481,7 @@ f_{\hat G}(\vw,\vx)=f_0(\vw_N,\vx)
 \end{equation}
 и при фиксированных $\vw_N$ оптимальные $\vw_L$ находятся методом наименьших квадратов (МНК) в явном виде. Для нелинейной части минимизируется приведённый функционал $\tilde S(\vw_N)=\min_{\vw_L}S((\vw_L,\vw_N)\mid\hat G,D)$ алгоритмом LM. Число неизвестных МНК не превосходит числа параметров вершин, поэтому неверная структура не может подогнать данные за счёт избыточного числа коэффициентов.
 
-Функционал по нелинейному параметру может быть многоэкстремальным. Например, по частоте $\omega$ он имеет локальные минимумы с шагом около $\pi/T$, где $T$ "--- длина окна наблюдения. Для параметров $\eta_j$ из~\eqref{eq:linearize} используется мультистарт с начальными приближениями $\eta_j^0+k\sigma_j$, $k\in\{-3,\dots,3\}$. Пошаговое описание алгоритмов приведено в разделе <<Вычислительный эксперимент и выводы>>.
+Функционал по нелинейному параметру может быть многоэкстремальным. Например, по частоте $\omega$ он имеет локальные минимумы с шагом около $\pi/T$, где $T$ "--- длина окна наблюдения. Для параметров $w_j$, входящих в аргументы функций, например для частоты $\omega$ в $\sin(\omega t)$, используется мультистарт с начальными приближениями $w_j^0+k\sigma_j$, $k\in\{-3,\dots,3\}$. Пошаговое описание алгоритмов приведено в разделе <<Вычислительный эксперимент и выводы>>.
 \end{new}
 %%% /NEW %%%
 
@@ -514,70 +561,6 @@ f_{\hat G}(\vw,\vx)=f_0(\vw_N,\vx)
     \end{tikzpicture}}\par
     \end{new}
 \end{table}
-
-We study the reconstruction step separately from parameter estimation. For each of $K$ trials, let $\mZ_k^\star$ denote the true link matrix and $\mP_k$ the corresponding edge probability matrix.
-The reconstruction algorithm $\rec$ returns an admissible matrix
-$
-\Zhat_k=\rec(\mP_k)\in\mathcal Z.
-$
-The fraction of exact recoveries is
-\[
-Q_{\mathrm{exact}}=\frac1K\sum_{k=1}^K\mathbf 1\{\Zhat_k=\mZ_k^\star\}.
-\]
-We evaluate the fit to the data separately, since different trees can represent the same function.
-
-\section{The superposition tree reconstruction problem}
-
-The directed graph $G_0=(V,E)$ contains the candidate edges. Each vertex $v_i$ has a color $t(v_i)=t_i$ specifying its arity. Each edge $e\in E$ has a cost $c_e$. The root $r$ corresponds to the symbol $\ast$ in the link matrix.
-
-The goal is to reconstruct a minimum-weight directed tree~$G$ with the root~$r$. It must cover at least~$k$ vertices in the given graph~$G_0$. And number of tail edges, out-coming from a vertex~$v_i$ of the tree must be less than or equal to~$t_i$. The root~$r$ has one edge,~$t_r=1$.
-
-Formulate this statement in the form of the linear programming problem with integer constraints:
-\begin{align}
-\underset{\substack{x_e, z_S \\ e\in E, S\subseteq V\backslash \{r\}}}{\text{minimize}}\quad & \sum\limits_{e\in E}c_ex_e \nonumber\\
-\text{s.t.\quad} & \sum\limits_{\substack{e\in\delta(S):\\e=(\ast,v_i),~ v_i\in\delta(S)}}x_e + \sum\limits_{T:T\supseteq S}z_T\geqslant 1, & S\subseteq V\backslash \{r\},\nonumber\\
-& \sum\limits_{e\in E:~e=(\ast,v)}x_e\leqslant 1, & v\in V,
-\label{ilp_our}\\
-& \sum\limits_{e\in E:~e=(v,\ast)}x_e\leqslant t_i, & v\in V,\nonumber\\
-& \sum\limits_{S\subseteq V\backslash \{r\}}|S|z_S \leqslant |V|-k,\nonumber\\
-& x_e\in\{0,1\}, & e\in E,\nonumber\\
-& z_S\in\{0,1\}, & S\subseteq V\backslash \{r\},\nonumber
-\end{align}
-where~$x_e = 1$ if edge~$e$ is included into the final superposition and~$x_e = 0$ otherwise, $z_S = 1$ for all vertices excluded from the final superposition. Denote by~$e=(\ast, v)$ a~directed edge with the head~$v$. Denote by~$e=(v, \ast)$ a~directed edge with the tail~$v$.
-
-Every constrain in~\eqref{ilp_our} has its specific purpose.
-The first constraint defines the structure of the solution graph as a tree with the root~$r$.
-The second constraint defines the orientation of the tree: every vertex has no more than one incoming edge.
-The third constraint defines the arity of the used primitive functions, so the number of edges that have a certain vertex as their source is fixed.
-The fourth constraint states that the final tree has at least~$k$ vertices. If all weights are non-negative, the fourth constraint on the minimal number of vertices takes a more strict form: the number of vertices should be exactly $k$. However, the weaker constraint allows to find possible connections with other optimization problems. The exact form of the constraints in~\eqref{ilp_our} has the same goal.
-
-\begin{ru}
-
-\subsection{Выбор целевой функции восстановления}\label{sec:recovery-objective}
-
-	\begin{hm}
-
-Множество $\mathcal Z$ учитывает связность с корнем, арности и типы аргументов. Для кандидата $\mZ\in\mathcal Z$ обозначим через $Z_e$ индикатор включения дуги $e=(i,j)$, а через $p_e=p_{ij}$ её наблюдаемую оценку. Если при фиксированной $\mZ$ оценки $p_e$ условно независимы и имеют плотности $f_b$ при $Z_e=b$, то $p(\mP\mid\mZ)=\prod_e f_{Z_e}(p_e)$. При положительных плотностях
-\[
-  -\log p(\mP\mid\mZ)=C(\mP)+\sum_{e\in E} c_e(p_e)Z_e,\qquad
-  c_e(p)=\log\frac{f_0(p)}{f_1(p)}.
-\]
-Поэтому оценка максимального правдоподобия
-\[
-  \Zhat_{\mathrm{ML}}\in\arg\min_{\mZ\in\mathcal Z}\sum_{e\in E}c_e(p_e)Z_e
-\]
- минимизирует сумму стоимостей выбранных дуг по $\mZ\in\mathcal Z$. При априорном распределении $\pi(\mZ)$ к этой сумме добавляется член $-\log\pi(\mZ)$.
- \end{hm}
-
-Разные модели приводят к следующим стоимостям с точностью до общего положительного множителя при отсутствии априорного штрафа.
-\begin{itemize}
-  \item При аддитивном гауссовском шуме $p_e\mid Z_e=b\sim\mathcal N(b,\sigma^2)$ получаем $c_e(p)=1-2p$. Это эквивалентно минимизации $\|\mP-\mZ\|_F^2$.
-  \item При гауссовском шуме в логитах $\operatorname{logit}(p_e)\mid Z_e=b\sim\mathcal N(\mu_b,\sigma^2)$, где $\mu_1>\mu_0$, получаем $c_e(p)=(\mu_0+\mu_1)/2-\operatorname{logit}(p)$. Для симметричных центров, например $\mu_b=\operatorname{logit}(0.1+0.8b)$, стоимость равна $-\operatorname{logit}(p)$.
-  \item При аддитивном равномерном шуме $p_e-Z_e\sim U[-\alpha,\alpha]$ до нормировки все деревья, для которых $|p_e-Z_e|\le\alpha$ на каждой дуге, имеют одинаковое правдоподобие. Общая нормировка матрицы связывает оценки дуг, поэтому произведение одномерных плотностей к нормированным оценкам напрямую неприменимо.
-\end{itemize}
-
-Если $p_e$ оценивает маргинальную вероятность наличия дуги, то минимизация ожидаемого расстояния Хэмминга также даёт стоимость $1-2p_e$: вклад дуги в ожидаемое число ошибок равен $p_e(1-Z_e)+(1-p_e)Z_e$. Этот вывод справедлив и при зависимых дугах. Стоимость $-\operatorname{logit}(p_e)$ имеет отдельное обоснование для MAP-оценки в модели независимых испытаний Бернулли с вероятностями $p_e$, условной на допустимости дерева. Наконец, при фиксированном числе дуг стоимость $1-p_e$, используемая в графовой постановке, эквивалентна $1-2p_e$. При переменном размере дерева эти стоимости по-разному штрафуют добавление дуг.
-\end{ru}
 
 \section{The $k\text{-MST}$ and $\text{PCST}$ algorithms for tree reconstruction}
 
@@ -848,7 +831,7 @@ Table~\ref{table:main_algs_local} shows the reconstruction quality of the seven 
 \begin{figure}[!htbp]
   \centering
   \includegraphics[width=\linewidth]{summary}
-  \caption{\protect\foreignlanguage{russian}{Доля успешных восстановлений алгоритмом Прима для осциллятора Ван дер Поля, систем Лотки--Вольтерры, Лоренца и МГД. Сопоставлены точное совпадение матриц, совпадение базисных функций и успешная аппроксимация методом МНК + LM. Сплошные линии соответствуют точному словарю, пунктирные --- расширенному.}}
+  \caption{\protect\foreignlanguage{russian}{Доля успешных восстановлений алгоритмом Прима для осциллятора Ван дер Поля, систем Лотки--Вольтерры, Лоренца и МГД. Сопоставлены точное совпадение матриц и успешная аппроксимация методом МНК + LM. Сплошные линии соответствуют точному словарю, пунктирные --- расширенному.}}
   \label{fig:recovery-summary}
 \end{figure}
 
@@ -862,7 +845,7 @@ Table~\ref{table:main_algs_local} shows the reconstruction quality of the seven 
 \begin{figure}[!htbp]
   \centering
   \includegraphics[width=\linewidth]{vdp_accuracy_extra_dict}
-  \caption{\protect\foreignlanguage{russian}{Восстановление осциллятора Ван дер Поля на расширенном словаре. Первые пять панелей показывают долю успешных восстановлений по указанному критерию, последняя --- среднее редакционное расстояние между деревьями. Аппроксимация считается успешной при $\mathrm{NRMSE}<10^{-3}$. Тонкие линии соответствуют отдельным повторам, толстые --- средним по повторам, пунктирные --- алгоритмам на основе PCST.}}
+  \caption{\protect\foreignlanguage{russian}{Восстановление осциллятора Ван дер Поля на расширенном словаре. Первые три панели показывают долю успешных восстановлений по указанному критерию, последняя --- среднее редакционное расстояние между деревьями. Аппроксимация считается успешной при $\mathrm{NRMSE}<10^{-3}$. Тонкие линии соответствуют отдельным повторам, толстые --- средним по повторам, пунктирные --- алгоритмам на основе PCST.}}
   \label{fig:vdp-recovery-extra}
 \end{figure}
 %%% /NEW %%%
@@ -871,11 +854,11 @@ Table~\ref{table:main_algs_local} shows the reconstruction quality of the seven 
 %%% NEW (new) %%%
 \begin{new}
 \subsubsection{Численные результаты}
-Доли точных восстановлений алгоритмом Прима для двух словарей приведены в табл.~\ref{tab:physical-prim-exact}. Для первых четырёх моделей табл.~\ref{tab:physical-algorithms} сравнивает семь алгоритмов на расширенном словаре, а табл.~\ref{tab:physical-prim-criteria} "--- пять критериев восстановления. Все доли усреднены по повторам и реализациям шума. Для системы успех засчитывается при выполнении критерия одновременно для всех её уравнений, включая условия нулевой дивергенции. При стандартном отклонении целевых значений меньше $10^{-12}$ критерий аппроксимации использует абсолютную среднеквадратичную ошибку $\mathrm{RMSE}<10^{-3}$.
+Доли точных восстановлений алгоритмом Прима для двух словарей приведены в табл.~\ref{tab:physical-prim-exact}. Для первых четырёх моделей табл.~\ref{tab:physical-algorithms} сравнивает семь алгоритмов на расширенном словаре, а табл.~\ref{tab:physical-prim-criteria} "--- три критерия восстановления. Все доли усреднены по повторам и реализациям шума. Для системы успех засчитывается при выполнении критерия одновременно для всех её уравнений, включая условия нулевой дивергенции. При стандартном отклонении целевых значений меньше $10^{-12}$ критерий аппроксимации использует абсолютную среднеквадратичную ошибку $\mathrm{RMSE}<10^{-3}$.
 
 Для системы Лоренца DFS, BFS и алгоритм Прима дали одинаковые доли точных восстановлений на обоих словарях на всей сетке шума. При $\alpha=0.70$ доля для алгоритма Прима составила 44.50\% на точном словаре и 15.25\% на расширенном. Усиление рёбер PCST перед алгоритмом Прима при этом уровне шума повысило долю на точном словаре до 54.75\% и снизило на расширенном до 2.00\%.
 
-Для системы Лоренца алгоритм Прима давал одинаковые доли совпадения базисов, нулевого редакционного расстояния и точного совпадения матриц. На расширенном словаре при $\alpha=0.70$ успешная аппроксимация достигалась в 17.25\% случаев обоими способами подбора параметров. На всей сетке доли успешной аппроксимации МНК + LM и LM различались максимум на 0.25 процентного пункта для DFS, BFS и алгоритма Прима.
+Для системы Лоренца при восстановлении алгоритмом Прима на расширенном словаре при $\alpha=0.70$ успешная аппроксимация достигалась в 17.25\% случаев обоими способами подбора параметров. На всей сетке доли успешной аппроксимации МНК + LM и LM различались максимум на 0.25 процентного пункта для DFS, BFS и алгоритма Прима.
 
 При $\alpha=0.70$ расширение словаря снизило долю точных восстановлений алгоритмом Прима на 40 процентных пунктов для Максвелла и на 26 для Навье--Стокса. На расширенном словаре при том же шуме лучший вариант на основе PCST дал 21\% для Максвелла и 27\% для Навье--Стокса.
 
@@ -954,26 +937,18 @@ Table~\ref{table:main_algs_local} shows the reconstruction quality of the seven 
    &  & 0.55 & 0.60 & 0.65 & 0.70 & 0.80 & 1.00\\
   \midrule
   Ван дер Поль & $\Zhat=\Ztrue$ & 82.75 & 52.50 & 32.50 & 20.50 & 6.75 & 1.25\\
-   & Базисные функции & 83.75 & 53.50 & 33.75 & 22.00 & 7.25 & 1.75\\
-   & $\mathrm{zss}=0$ & 82.75 & 52.50 & 32.50 & 20.50 & 6.75 & 1.25\\
    & МНК + LM & 83.75 & 54.75 & 35.50 & 24.25 & 8.75 & 2.25\\
    & LM & 83.75 & 54.75 & 35.50 & 24.50 & 9.00 & 2.50\\
   \addlinespace
   Лотка--Вольтерра & $\Zhat=\Ztrue$ & 87.75 & 66.75 & 47.75 & 32.00 & 16.00 & 4.00\\
-   & Базисные функции & 88.25 & 68.00 & 49.75 & 33.50 & 18.00 & 5.00\\
-   & $\mathrm{zss}=0$ & 87.75 & 66.75 & 47.75 & 32.00 & 16.00 & 4.00\\
    & МНК + LM & 90.00 & 71.25 & 54.00 & 38.25 & 21.25 & 6.50\\
    & LM & 90.00 & 71.50 & 54.00 & 38.25 & 21.50 & 6.25\\
   \addlinespace
   Лоренц & $\Zhat=\Ztrue$ & 76.50 & 47.25 & 29.00 & 15.25 & 4.50 & 0.50\\
-    & Базисные функции & 76.50 & 47.25 & 29.00 & 15.25 & 4.50 & 0.50\\
-    & $\mathrm{zss}=0$ & 76.50 & 47.25 & 29.00 & 15.25 & 4.50 & 0.50\\
     & МНК + LM & 78.00 & 49.25 & 30.75 & 17.25 & 4.75 & 0.50\\
     & LM & 78.00 & 49.50 & 30.75 & 17.25 & 4.75 & 0.50\\
   \addlinespace
   МГД & $\Zhat=\Ztrue$ & 75.00 & 52.00 & 36.00 & 18.00 & 5.00 & 0.00\\
-   & Базисные функции & 76.00 & 52.00 & 36.00 & 18.00 & 5.00 & 0.00\\
-   & $\mathrm{zss}=0$ & 75.00 & 52.00 & 36.00 & 18.00 & 5.00 & 0.00\\
    & МНК + LM & 76.00 & 52.00 & 36.00 & 18.00 & 5.00 & 0.00\\
    & LM & 76.00 & 52.00 & 36.00 & 18.00 & 5.00 & 0.00\\
   \bottomrule
@@ -1370,7 +1345,7 @@ Powell, A. 2010. The Navier--Stokes equations. MIT course 12.340.
 % \manuallabel{app:recovery-figures}{3}
 %
 % \subsection*{Графики восстановления}
-% Для каждого уровня шума $\alpha$ показаны доли успешных восстановлений по пяти критериям и среднее редакционное расстояние. Обозначения линий соответствуют рис.~\ref{fig:vdp-recovery-extra}. Для системы целиком доли рассчитаны по одновременному восстановлению всех уравнений, а редакционные расстояния суммируются по уравнениям. Если алгоритм не построил допустимое дерево, восстановление засчитывается как неуспешное по всем пяти критериям, а вместо расстояния берётся число вершин исходного дерева.
+% Для каждого уровня шума $\alpha$ показаны доли успешных восстановлений по трём критериям и среднее редакционное расстояние. Обозначения линий соответствуют рис.~\ref{fig:vdp-recovery-extra}. Для системы целиком доли рассчитаны по одновременному восстановлению всех уравнений, а редакционные расстояния суммируются по уравнениям. Если алгоритм не построил допустимое дерево, восстановление засчитывается как неуспешное по всем трём критериям, а вместо расстояния берётся число вершин исходного дерева.
 % \end{new}
 %
 % \begin{figure}[!htbp]
